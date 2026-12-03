@@ -42,7 +42,11 @@ ImporterPopup* ImporterPopup::create(LevelEditorLayer* editor) {
 }
 
 std::filesystem::path ImporterPopup::modelsDir() {
-    return Mod::get()->getSaveDir() / "models";
+    // Geode 6 returns its own path type (asp::fs::Path, UTF-8). Convert it to a
+    // std::filesystem path so the rest of this file can keep using std::filesystem.
+    std::string base = Mod::get()->getSaveDir().string();
+    std::filesystem::path dir(std::u8string(base.begin(), base.end()));
+    return dir / "models";
 }
 
 g3d::Keys ImporterPopup::readKeys() const {

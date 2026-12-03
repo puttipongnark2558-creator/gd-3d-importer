@@ -21,3 +21,6 @@ Open the mod's settings in Geode. The dot object ID and the gradient-trigger key
 
 ## Format
 Plain text: `v x y z` per vertex, `f a b c [d]` per face, 0-based indices.
+
+## Versions
+Built for **Geode 6.x** and **Geometry Dash 2.2091**.
