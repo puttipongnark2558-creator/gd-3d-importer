@@ -23,11 +23,17 @@
 		},
 		"max-gradients": {
 			"type": "int",
-			"name": "Max gradient triggers",
-			"description": "Safety cap on how many gradient triggers one import can create.",
-			"default": 300,
-			"min": 1,
-			"max": 3000
+			"name": "Max gradient triggers (0 = unlimited)",
+			"description": "0 means no limit: every visible face becomes a gradient trigger.",
+			"default": 0,
+			"min": 0,
+			"max": 1000000
+		},
+		"extra-folder": {
+			"type": "string",
+			"name": "Extra model folder",
+			"description": "Optional extra folder to look for .obj / .gd3d files in (your Downloads folder is always checked).",
+			"default": ""
 		},
 		"dot-object-id": {
 			"type": "int",
