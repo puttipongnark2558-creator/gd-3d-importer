@@ -1,2 +1,11 @@
+# v1.2.0
+- Blocks (vanilla) mode: rebuilds the model from ordinary GD blocks, merged into few stretched rectangles. Default.
+- Two builds: GD 2.2081 (Geode 5) and GD 2.2091 (Geode 6).
+- Wireframe lines, Learn keys from selection, 2000-object default budget.
+
+# v1.1.0
+- Colors from Blender materials/vertex colors, lighting, palette + color triggers.
+- Direct .obj import, unlimited gradients, auto-simplify.
+
 # v1.0.0
-- First release: live rotating preview, size/yaw/pitch/perspective controls, back-face culling, dots + gradient trigger import.
+- First release.

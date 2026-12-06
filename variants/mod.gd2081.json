@@ -1,0 +1,146 @@
+{
+	"geode": "5.11.2",
+	"gd": {
+		"win": "2.2081",
+		"android": "2.2081",
+		"mac": "2.2081",
+		"ios": "2.2081"
+	},
+	"id": "misterlope.gd3dimporter",
+	"name": "3D Importer",
+	"version": "v1.2.0",
+	"developer": "misterlope",
+	"description": "Import Blender models into the GD editor as dots + gradient triggers.",
+	"tags": [
+		"editor",
+		"utility"
+	],
+	"settings": {
+		"group-start": {
+			"type": "int",
+			"name": "Default start group",
+			"description": "First group ID used for the imported dots (one group per dot).",
+			"default": 1000,
+			"min": 1,
+			"max": 9900
+		},
+		"max-gradients": {
+			"type": "int",
+			"name": "Max gradient triggers (0 = unlimited)",
+			"description": "0 means no limit: every visible face becomes a gradient trigger.",
+			"default": 0,
+			"min": 0,
+			"max": 1000000
+		},
+		"extra-folder": {
+			"type": "string",
+			"name": "Extra model folder",
+			"description": "Optional extra folder to look for .obj / .gd3d files in (your Downloads folder is always checked).",
+			"default": ""
+		},
+		"palette-size": {
+			"type": "int",
+			"name": "Color palette size",
+			"description": "How many color channels the model's colors are squeezed into (1 color = 1 channel + 1 color trigger).",
+			"default": 32,
+			"min": 2,
+			"max": 200
+		},
+		"color-start-channel": {
+			"type": "int",
+			"name": "First color channel used",
+			"description": "The imported colors use this channel and the ones after it. Pick a range your level doesn't use.",
+			"default": 600,
+			"min": 1,
+			"max": 799
+		},
+		"key-grad-color1": {
+			"type": "int",
+			"name": "Gradient key: color 1 (advanced)",
+			"description": "Object-string key for the gradient trigger's first color channel.",
+			"default": 21,
+			"min": 1,
+			"max": 1000
+		},
+		"key-grad-color2": {
+			"type": "int",
+			"name": "Gradient key: color 2 (advanced)",
+			"description": "Object-string key for the gradient trigger's second color channel.",
+			"default": 22,
+			"min": 1,
+			"max": 1000
+		},
+		"block-object-id": {
+			"type": "int",
+			"name": "Block object ID (Blocks mode)",
+			"description": "Vanilla object used to build the model in Blocks mode. 1 = basic block. Pick any solid square you like.",
+			"default": 1,
+			"min": 1,
+			"max": 5000
+		},
+		"line-object-id": {
+			"type": "int",
+			"name": "Wireframe line object ID",
+			"description": "Object used for each wireframe edge (1 = the basic square block, stretched thin).",
+			"default": 1,
+			"min": 1,
+			"max": 5000
+		},
+		"line-thickness": {
+			"type": "int",
+			"name": "Wireframe thickness",
+			"description": "Thickness of wireframe lines in GD units (30 = one block).",
+			"default": 3,
+			"min": 1,
+			"max": 30
+		},
+		"dot-object-id": {
+			"type": "int",
+			"name": "Dot object ID (advanced)",
+			"description": "Object ID used for each vertex dot. Change this if the dots look wrong in your GD version.",
+			"default": 1764,
+			"min": 1,
+			"max": 5000
+		},
+		"key-vertex-mode": {
+			"type": "int",
+			"name": "Gradient vertex-mode key (advanced)",
+			"description": "Object-string key that turns on Vertex Mode for the gradient trigger.",
+			"default": 525,
+			"min": 1,
+			"max": 1000
+		},
+		"key-corner-bl": {
+			"type": "int",
+			"name": "Gradient key: bottom-left (advanced)",
+			"description": "Object-string key for the gradient's bottom-left vertex group.",
+			"default": 202,
+			"min": 1,
+			"max": 1000
+		},
+		"key-corner-br": {
+			"type": "int",
+			"name": "Gradient key: bottom-right (advanced)",
+			"description": "Object-string key for the gradient's bottom-right vertex group.",
+			"default": 203,
+			"min": 1,
+			"max": 1000
+		},
+		"key-corner-tl": {
+			"type": "int",
+			"name": "Gradient key: top-left (advanced)",
+			"description": "Object-string key for the gradient's top-left vertex group.",
+			"default": 204,
+			"min": 1,
+			"max": 1000
+		},
+		"key-corner-tr": {
+			"type": "int",
+			"name": "Gradient key: top-right (advanced)",
+			"description": "Object-string key for the gradient's top-right vertex group.",
+			"default": 205,
+			"min": 1,
+			"max": 1000
+		}
+	}
+}

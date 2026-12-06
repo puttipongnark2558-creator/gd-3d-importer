@@ -2,7 +2,7 @@
 
 namespace {
     constexpr float W = 460.f;
-    constexpr float H = 310.f;
+    constexpr float H = 330.f;
     constexpr float kPi = 3.14159265f;
     constexpr int kMaxEdges = 6000;
 
@@ -32,6 +32,35 @@ namespace {
 
     std::filesystem::path fromUtf8(std::string const& s) {
         return std::filesystem::path(std::u8string(s.begin(), s.end()));
+    }
+
+    using KV = std::vector<std::pair<std::string, std::string>>;
+
+    KV splitKV(std::string s) {
+        while (!s.empty() && (s.back() == ';' || s.back() == '\n' || s.back() == ' ')) s.pop_back();
+        std::vector<std::string> parts;
+        size_t st = 0;
+        while (true) {
+            size_t c = s.find(',', st);
+            parts.push_back(s.substr(st, c == std::string::npos ? std::string::npos : c - st));
+            if (c == std::string::npos) break;
+            st = c + 1;
+        }
+        KV out;
+        for (size_t i = 0; i + 1 < parts.size(); i += 2) out.emplace_back(parts[i], parts[i + 1]);
+        return out;
+    }
+
+    std::string valueOf(KV const& kv, std::string const& key) {
+        for (auto const& p : kv) if (p.first == key) return p.second;
+        return "";
+    }
+
+    // key whose value is exactly `val` (0 if none or ambiguous)
+    int keyWithValue(KV const& kv, std::string const& val) {
+        int found = 0, count = 0;
+        for (auto const& p : kv) if (p.second == val) { found = std::atoi(p.first.c_str()); count++; }
+        return count == 1 ? found : 0;
     }
 
     bool isModelFile(std::filesystem::path const& p) {
@@ -71,14 +100,43 @@ std::vector<std::filesystem::path> ImporterPopup::searchDirs() {
 
 g3d::Keys ImporterPopup::readKeys() const {
     auto mod = Mod::get();
+    // A value learned from a real object in your editor ("Learn keys") beats the settings default.
+    auto pick = [&](char const* learned, char const* setting) {
+        int64_t l = mod->getSavedValue<int64_t>(learned, 0);
+        return static_cast<int>(l > 0 ? l : mod->getSettingValue<int64_t>(setting));
+    };
     g3d::Keys k;
-    k.dotId = static_cast<int>(mod->getSettingValue<int64_t>("dot-object-id"));
-    k.vertexMode = static_cast<int>(mod->getSettingValue<int64_t>("key-vertex-mode"));
-    k.corner[0] = static_cast<int>(mod->getSettingValue<int64_t>("key-corner-bl"));
-    k.corner[1] = static_cast<int>(mod->getSettingValue<int64_t>("key-corner-br"));
-    k.corner[2] = static_cast<int>(mod->getSettingValue<int64_t>("key-corner-tl"));
-    k.corner[3] = static_cast<int>(mod->getSettingValue<int64_t>("key-corner-tr"));
+    k.dotId = pick("L_dot", "dot-object-id");
+    k.vertexMode = pick("L_vm", "key-vertex-mode");
+    k.corner[0] = pick("L_bl", "key-corner-bl");
+    k.corner[1] = pick("L_br", "key-corner-br");
+    k.corner[2] = pick("L_tl", "key-corner-tl");
+    k.corner[3] = pick("L_tr", "key-corner-tr");
+    k.colorChannelStart = static_cast<int>(mod->getSettingValue<int64_t>("color-start-channel"));
+    k.gradColor1 = pick("L_c1", "key-grad-color1");
+    k.gradColor2 = pick("L_c2", "key-grad-color2");
+    k.lineId = static_cast<int>(mod->getSettingValue<int64_t>("line-object-id"));
+    k.blockId = static_cast<int>(mod->getSettingValue<int64_t>("block-object-id"));
+    k.lineThickness = static_cast<float>(mod->getSettingValue<int64_t>("line-thickness"));
     return k;
+}
+
+g3d::BlockPlan ImporterPopup::makeBlocks() const {
+    return g3d::renderBlocks(m_blockSrc, makeView(m_sizeBlocks * 30.f, 0.f), m_cull, m_colors, m_shade,
+                             this->paletteCount(), m_maxDots);
+}
+
+int ImporterPopup::paletteCount() const {
+    auto mod = Mod::get();
+    int want = static_cast<int>(mod->getSettingValue<int64_t>("palette-size"));
+    int start = static_cast<int>(mod->getSettingValue<int64_t>("color-start-channel"));
+    return std::max(1, std::min(want, 1000 - start)); // GD color channels stop at 999
+}
+
+g3d::Plan ImporterPopup::makePlan() const {
+    return g3d::buildPlan(m_work, makeView(m_sizeBlocks * 30.f, 0.f), m_grad, m_cull,
+                          static_cast<int>(Mod::get()->getSettingValue<int64_t>("max-gradients")),
+                          m_colors, m_shade, this->paletteCount(), m_wire);
 }
 
 g3d::View ImporterPopup::makeView(float size, float yawExtraDeg) const {
@@ -101,6 +159,10 @@ void ImporterPopup::saveState() {
     mod->setSavedValue<bool>("grad", m_grad);
     mod->setSavedValue<bool>("cull", m_cull);
     mod->setSavedValue<bool>("spin", m_spin);
+    mod->setSavedValue<bool>("colors", m_colors);
+    mod->setSavedValue<bool>("shade", m_shade);
+    mod->setSavedValue<bool>("wire", m_wire);
+    mod->setSavedValue<bool>("blocks", m_blockMode);
 }
 
 bool ImporterPopup::init(LevelEditorLayer* editor) {
@@ -110,15 +172,19 @@ bool ImporterPopup::init(LevelEditorLayer* editor) {
 
     // Remembered settings from last time.
     auto mod = Mod::get();
-    m_sizeBlocks = static_cast<int>(mod->getSavedValue<int64_t>("size", 12));
+    m_sizeBlocks = static_cast<int>(mod->getSavedValue<int64_t>("size", 20));
     m_yawDeg = static_cast<int>(mod->getSavedValue<int64_t>("yaw", 25));
     m_pitchDeg = static_cast<int>(mod->getSavedValue<int64_t>("pitch", -15));
     m_groupStart = static_cast<int>(mod->getSavedValue<int64_t>("group", mod->getSettingValue<int64_t>("group-start")));
-    m_maxDots = static_cast<int>(mod->getSavedValue<int64_t>("maxdots", 400));
+    m_maxDots = static_cast<int>(mod->getSavedValue<int64_t>("maxdots", 2000));
     m_persp = mod->getSavedValue<bool>("persp", true);
     m_grad = mod->getSavedValue<bool>("grad", true);
     m_cull = mod->getSavedValue<bool>("cull", true);
     m_spin = mod->getSavedValue<bool>("spin", true);
+    m_colors = mod->getSavedValue<bool>("colors", true);
+    m_shade = mod->getSavedValue<bool>("shade", true);
+    m_wire = mod->getSavedValue<bool>("wire", true);
+    m_blockMode = mod->getSavedValue<bool>("blocks", true);
 
     // Where the popup's center sits in the button menu's own coordinates.
     auto probe = CCNode::create();
@@ -152,10 +218,12 @@ bool ImporterPopup::init(LevelEditorLayer* editor) {
     m_statsLbl->setColor(kNeon);
     m_mainLayer->addChildAtPosition(m_statsLbl, Anchor::Center, {-125.f, -97.f});
 
-    auto hint = CCLabelBMFont::create("Export from Blender as .obj and\nsave it in Downloads. Tap R.", "chatFont.fnt");
-    hint->setScale(0.55f);
+    at(makeBtn("Learn keys from selection", 176, 24, {150, 70, 190}, 0.4f, this, menu_selector(ImporterPopup::onLearn), 31), -125.f, -122.f);
+
+    auto hint = CCLabelBMFont::create("Blender .obj in Downloads, tap R", "chatFont.fnt");
+    hint->setScale(0.5f);
     hint->setOpacity(150);
-    m_mainLayer->addChildAtPosition(hint, Anchor::Center, {-125.f, -126.f});
+    m_mainLayer->addChildAtPosition(hint, Anchor::Center, {-125.f, -146.f});
 
     // ---- Controls (right) ----
     auto mkLabel = [this](char const* t, float scale, float x, float y) {
@@ -173,7 +241,7 @@ bool ImporterPopup::init(LevelEditorLayer* editor) {
         return l;
     };
 
-    float y = 100.f;
+    float y = 105.f;
     mkLabel("Model", 0.42f, -18.f, y);
     at(makeBtn("R", 24, 24, {200, 120, 40}, 0.55f, this, menu_selector(ImporterPopup::onAdjust), 13), 52.f, y);
     at(makeBtn("<", 28, 24, kBlue, 0.6f, this, menu_selector(ImporterPopup::onAdjust), 1), 90.f, y);
@@ -190,22 +258,26 @@ bool ImporterPopup::init(LevelEditorLayer* editor) {
     row("Size (blocks)", 3, 4, m_sizeLbl);
     row("Yaw", 5, 6, m_yawLbl);
     row("Pitch", 7, 8, m_pitchLbl);
-    row("Max dots", 11, 12, m_maxLbl);
+    row("Max objects", 11, 12, m_maxLbl);
     row("Start group", 9, 10, m_groupLbl);
 
     auto toggle = [&](char const* text, float x, float ty, int tag, bool on) {
-        auto t = CCMenuItemToggler::createWithStandardSprites(this, menu_selector(ImporterPopup::onToggle), 0.6f);
+        auto t = CCMenuItemToggler::createWithStandardSprites(this, menu_selector(ImporterPopup::onToggle), 0.5f);
         t->setTag(tag);
         t->toggle(on);
         at(t, x, ty);
-        mkLabel(text, 0.34f, x + 16.f, ty);
+        mkLabel(text, 0.34f, x + 14.f, ty);
     };
-    toggle("Perspective", -6.f, -62.f, 20, m_persp);
-    toggle("Gradients", 102.f, -62.f, 21, m_grad);
-    toggle("Cull back", -6.f, -86.f, 22, m_cull);
-    toggle("Auto-spin", 102.f, -86.f, 23, m_spin);
+    toggle("Blocks (vanilla)", -6.f, -50.f, 27, m_blockMode);
+    toggle("Perspective", 102.f, -50.f, 20, m_persp);
+    toggle("Colors", -6.f, -71.f, 24, m_colors);
+    toggle("Shading", 102.f, -71.f, 25, m_shade);
+    toggle("Cull back", -6.f, -92.f, 22, m_cull);
+    toggle("Auto-spin", 102.f, -92.f, 23, m_spin);
+    toggle("Gradients", -6.f, -113.f, 21, m_grad);
+    toggle("Wireframe", 102.f, -113.f, 26, m_wire);
 
-    at(makeBtn("Import to Editor", 200, 34, kGreen, 0.55f, this, menu_selector(ImporterPopup::onImport), 30), 98.f, -127.f);
+    at(makeBtn("Import to Editor", 200, 34, kGreen, 0.55f, this, menu_selector(ImporterPopup::onImport), 30), 98.f, -142.f);
 
     this->scanFiles();
     this->loadCurrent();
@@ -278,7 +350,8 @@ void ImporterPopup::changeFile(int dir) {
 }
 
 void ImporterPopup::rebuildWork() {
-    if (!m_hasModel) { m_work = g3d::Model{}; return; }
+    if (!m_hasModel) { m_work = g3d::Model{}; m_blockSrc = g3d::Model{}; return; }
+    m_blockSrc = g3d::simplify(m_model, 20000); // keeps Blocks mode fast on huge files
     // Never ask for more dots than there are free group IDs (GD stops at 9999).
     int cap = std::min(m_maxDots, 10000 - m_groupStart);
     cap = std::max(cap, 4);
@@ -297,12 +370,23 @@ void ImporterPopup::refresh() {
     m_maxLbl->setString(std::to_string(m_maxDots).c_str());
     m_groupLbl->setString(std::to_string(m_groupStart).c_str());
 
+    if (m_hasModel && m_blockMode) {
+        m_blocks = this->makeBlocks();
+        std::string s = "Blocks " + std::to_string(m_blocks.rects.size()) + " | Cols " +
+                        std::to_string(m_blocks.palette.size()) + " | Grid " + std::to_string(m_blocks.grid);
+        m_statsLbl->setString(s.c_str());
+        m_statsLbl->limitLabelWidth(172.f, 0.3f, 0.1f);
+        m_statsLbl->setColor(kNeon);
+        this->drawPreview();
+        return;
+    }
+
     if (m_hasModel) {
-        auto plan = g3d::buildPlan(m_work, makeView(m_sizeBlocks * 30.f, 0.f), m_grad, m_cull,
-                                   static_cast<int>(Mod::get()->getSettingValue<int64_t>("max-gradients")));
+        auto plan = this->makePlan();
         std::string s = "Dots " + std::to_string(plan.used.size());
         if (m_work.verts.size() < m_model.verts.size()) s += " (of " + std::to_string(m_model.verts.size()) + ")";
-        s += "  |  Grads " + std::to_string(plan.grads.size());
+        s += " | Grads " + std::to_string(plan.grads.size());
+        if (!plan.palette.empty()) s += " | Cols " + std::to_string(plan.palette.size());
         m_statsLbl->setString(s.c_str());
         m_statsLbl->limitLabelWidth(172.f, 0.3f, 0.1f);
         m_statsLbl->setColor(kNeon);
@@ -314,7 +398,7 @@ void ImporterPopup::refresh() {
 }
 
 void ImporterPopup::update(float dt) {
-    if (m_spin && m_hasModel) {
+    if (m_spin && m_hasModel && !m_blockMode) {
         m_spinDeg += dt * 40.f;
         if (m_spinDeg > 360.f) m_spinDeg -= 360.f;
         this->drawPreview();
@@ -325,10 +409,53 @@ void ImporterPopup::drawPreview() {
     m_draw->clear();
     if (!m_hasModel) return;
 
+    if (m_blockMode) {
+        // Exactly what the import will place: stretched vanilla blocks.
+        float k = 58.f / std::max(1.f, m_sizeBlocks * 30.f);
+        size_t cnt = std::min<size_t>(m_blocks.rects.size(), 5000);
+        for (size_t i = 0; i < cnt; i++) {
+            auto const& r = m_blocks.rects[i];
+            if (r.pal < 0 || r.pal >= static_cast<int>(m_blocks.palette.size())) continue;
+            auto const& col = m_blocks.palette[r.pal];
+            float x0 = (r.x - r.w * 0.5f) * k, x1 = (r.x + r.w * 0.5f) * k;
+            float y0 = (r.y - r.h * 0.5f) * k, y1 = (r.y + r.h * 0.5f) * k;
+            CCPoint pts[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+            ccColor4F fill{col.r, col.g, col.b, 1.f};
+            m_draw->drawPolygon(pts, 4, fill, 0.f, fill);
+        }
+        return;
+    }
+
     auto view = makeView(62.f, m_spin ? m_spinDeg : 0.f);
     auto const& vs = m_work.verts;
     std::vector<g3d::P2> p(vs.size());
     for (size_t i = 0; i < vs.size(); i++) p[i] = g3d::project(vs[i], view);
+
+    if ((m_colors || m_shade) && !m_work.faces.empty()) {
+        // Filled preview, painter's order (far faces first), same colours the import will use.
+        struct Item { float z; int face; };
+        std::vector<Item> items;
+        items.reserve(m_work.faces.size());
+        for (size_t fi = 0; fi < m_work.faces.size(); fi++) {
+            auto const& f = m_work.faces[fi];
+            if (m_cull && g3d::signedArea(f, p) <= 0.f) continue;
+            float z = 0.f;
+            for (int k = 0; k < f.n; k++) z += p[f.idx[k]].z;
+            items.push_back({z / f.n, static_cast<int>(fi)});
+        }
+        std::sort(items.begin(), items.end(), [](Item const& a, Item const& b) { return a.z < b.z; });
+        size_t first = items.size() > 2500 ? items.size() - 2500 : 0; // keep the nearest 2500
+        for (size_t i = first; i < items.size(); i++) {
+            auto const& f = m_work.faces[items[i].face];
+            auto col = g3d::faceColor(m_work, f, view, m_colors, m_shade);
+            CCPoint pts[4];
+            for (int k = 0; k < f.n; k++) pts[k] = {p[f.idx[k]].x, p[f.idx[k]].y};
+            ccColor4F fill{col.r, col.g, col.b, 1.f};
+            ccColor4F edge{col.r * 0.6f, col.g * 0.6f, col.b * 0.6f, 0.8f};
+            m_draw->drawPolygon(pts, static_cast<unsigned int>(f.n), fill, 0.4f, edge);
+        }
+        return;
+    }
 
     int edges = 0;
     for (auto const& f : m_work.faces) {
@@ -380,6 +507,10 @@ void ImporterPopup::onToggle(CCObject* sender) {
         case 21: m_grad = !m_grad; break;
         case 22: m_cull = !m_cull; break;
         case 23: m_spin = !m_spin; break;
+        case 24: m_colors = !m_colors; break;
+        case 25: m_shade = !m_shade; break;
+        case 26: m_wire = !m_wire; break;
+        case 27: m_blockMode = !m_blockMode; break;
         default: break;
     }
     this->saveState();
@@ -393,8 +524,24 @@ void ImporterPopup::onImport(CCObject*) {
     }
 
     this->rebuildWork();
-    auto plan = g3d::buildPlan(m_work, makeView(m_sizeBlocks * 30.f, 0.f), m_grad, m_cull,
-                               static_cast<int>(Mod::get()->getSettingValue<int64_t>("max-gradients")));
+
+    if (m_blockMode) {
+        auto bp = this->makeBlocks();
+        if (bp.rects.empty()) { alertBox("3D Importer", "Nothing visible to build. Try turning Cull back off."); return; }
+        auto win2 = CCDirector::get()->getWinSize();
+        auto c2 = m_editor->m_objectLayer->convertToNodeSpace(ccp(win2.width / 2.f, win2.height / 2.f));
+        std::string bstr = g3d::buildBlockString(bp, c2.x, c2.y, readKeys());
+        m_editor->createObjectsFromString(bstr, true, true);
+        int first = readKeys().colorChannelStart;
+        alertBox("3D Importer",
+                 "Built the model from " + std::to_string(bp.rects.size()) + " plain blocks using " +
+                 std::to_string(bp.palette.size()) + " colors (channels " + std::to_string(first) + "-" +
+                 std::to_string(first + static_cast<int>(bp.palette.size()) - 1) +
+                 ").\nThe color triggers sit left of the model: start the level to the left of them to see colors.");
+        return;
+    }
+
+    auto plan = this->makePlan();
     int dots = static_cast<int>(plan.used.size());
     int grads = static_cast<int>(plan.grads.size());
 
@@ -412,5 +559,85 @@ void ImporterPopup::onImport(CCObject*) {
     alertBox("3D Importer",
              "Imported " + std::to_string(dots) + " dots and " + std::to_string(grads) +
              " gradient triggers (groups " + std::to_string(m_groupStart) + "-" +
-             std::to_string(m_groupStart + dots - 1) + ").\nThe gradient triggers sit 3 blocks left of the model.");
+             std::to_string(m_groupStart + dots - 1) + ").\n" +
+             (plan.palette.empty() ? std::string() :
+                 std::to_string(plan.palette.size()) + " colors on channels " + std::to_string(readKeys().colorChannelStart) + "-" +
+                 std::to_string(readKeys().colorChannelStart + static_cast<int>(plan.palette.size()) - 1) + " (color triggers sit left of the gradients).\n") +
+             "The triggers sit just left of the model. Run the level from there so they fire.");
+}
+
+void ImporterPopup::onLearn(CCObject*) {
+    if (!m_editor || !m_editor->m_editorUI) return;
+    auto sel = m_editor->m_editorUI->getSelectedObjects();
+    if (!sel || sel->count() == 0) {
+        alertBox("Learn keys",
+                 "This lets the mod copy the exact settings from real objects, so nothing is guessed.\n\n"
+                 "1) Place ONE Gradient trigger: Vertex Mode ON, corner groups BL/BR/TL/TR = 1001/1002/1003/1004, "
+                 "and its two colors = channels 701 and 702.\n"
+                 "2) Optional but best: also place a second Gradient trigger with Vertex Mode OFF.\n"
+                 "3) Optional: select any object you want as the dot (a small block works).\n"
+                 "Select them all, then tap Learn again.");
+        return;
+    }
+
+    auto mod = Mod::get();
+    std::string report;
+    std::vector<KV> grads;
+    std::string dotId;
+    for (unsigned i = 0; i < sel->count() && i < 6; i++) {
+        auto obj = static_cast<GameObject*>(sel->objectAtIndex(i));
+        std::string str(obj->getSaveString(m_editor));
+        KV kv = splitKV(str);
+        report += "[" + std::to_string(i + 1) + "] " + str + "\n";
+        std::string id = valueOf(kv, "1");
+        if (id == "2903") grads.push_back(kv);
+        else if (dotId.empty() && !id.empty()) dotId = id;
+    }
+
+    std::string learned;
+    if (!dotId.empty()) {
+        mod->setSavedValue<int64_t>("L_dot", std::atoi(dotId.c_str()));
+        learned += "dot object ID = " + dotId + "\n";
+    }
+    if (!grads.empty()) {
+        KV const& g = grads[0];
+        int bl = keyWithValue(g, "1001"), br = keyWithValue(g, "1002");
+        int tl = keyWithValue(g, "1003"), tr = keyWithValue(g, "1004");
+        if (bl && br && tl && tr) {
+            mod->setSavedValue<int64_t>("L_bl", bl); mod->setSavedValue<int64_t>("L_br", br);
+            mod->setSavedValue<int64_t>("L_tl", tl); mod->setSavedValue<int64_t>("L_tr", tr);
+            learned += "corner keys BL/BR/TL/TR = " + std::to_string(bl) + "/" + std::to_string(br) + "/" +
+                       std::to_string(tl) + "/" + std::to_string(tr) + "\n";
+        } else {
+            learned += "corner keys: not found (set the 4 corner groups to 1001-1004)\n";
+        }
+        int c1 = keyWithValue(g, "701"), c2 = keyWithValue(g, "702");
+        if (c1 && c2) {
+            mod->setSavedValue<int64_t>("L_c1", c1); mod->setSavedValue<int64_t>("L_c2", c2);
+            learned += "gradient color keys = " + std::to_string(c1) + "/" + std::to_string(c2) + "\n";
+        } else {
+            learned += "color keys: not found (set colors to channels 701 and 702)\n";
+        }
+        // Vertex mode key = a key that is on in the Vertex-Mode trigger but absent from the plain one.
+        int vm = 0;
+        if (grads.size() >= 2) {
+            int count = 0;
+            for (auto const& p : g) {
+                if (p.second != "1") continue;
+                bool inOther = false;
+                for (auto const& q : grads[1]) if (q.first == p.first) inOther = true;
+                if (!inOther) { vm = std::atoi(p.first.c_str()); count++; }
+            }
+            if (count != 1) vm = 0;
+        }
+        if (vm) {
+            mod->setSavedValue<int64_t>("L_vm", vm);
+            learned += "vertex mode key = " + std::to_string(vm) + "\n";
+        } else {
+            learned += "vertex mode key: add a second gradient trigger with Vertex Mode OFF and select both\n";
+        }
+    }
+    if (learned.empty()) learned = "Nothing to learn from this selection.\n";
+
+    alertBox("Learn keys", "Saved:\n" + learned + "\nWhat I read:\n" + report);
 }

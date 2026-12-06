@@ -1,26 +1,36 @@
 # GD 3D Importer (Geode mod)
 
-Blender -> Geometry Dash editor. Each vertex becomes a dot with its own group ID; each face becomes a
-vertex-mode Gradient trigger pointing at those groups.
+Blender model -> Geometry Dash editor. Windows + Android.
+
+## Which build do I install?
+GitHub builds TWO versions on every push (Actions tab -> latest run -> Artifacts):
+
+| Your game                    | Download this artifact | 
+|------------------------------|------------------------|
+| Geometry Dash **2.2081** (Geode 5.x) | **Mod for GD 2081** |
+| Geometry Dash **2.2091** (Geode 6.x) | **Mod for GD 2091** |
+
+Each artifact is a .zip: **unzip it**, the real mod is the `.geode` inside. Same file for Windows and Android.
+Installing the wrong one shows "not a valid Geode mod".
 
 ## Use it
-1. Blender: install `blender/export_gd3d.py` (Preferences > Add-ons > Install from Disk), select your mesh,
-   File > Export > GD 3D (.gd3d). Keep "Max dots" low (default 200).
-2. Copy the `.gd3d` into the mod's save folder under `models/`
-   (Windows: `%LOCALAPPDATA%\GeometryDash\geode\mods\misterlope.gd3dimporter\models`;
-   Android: `Android/media/com.geode.launcher/save/misterlope.gd3dimporter/models`).
-   A `sample_cube.gd3d` is created automatically the first time you open the importer.
-3. Editor pause menu > **3D Import**.
+1. Blender: File > Export > Wavefront (.obj), tick "Materials". Save to Downloads.
+2. GD editor pause menu > **3D Import** > tap **R** > pick the file > **Import to Editor**.
 
-## Build
-Push to GitHub; the Actions workflow builds Windows + Android32 + Android64 into one `.geode`.
+## Modes
+- **Blocks (vanilla)** - default. The model is rendered into a grid and rebuilt from plain GD blocks
+  (stretched + merged), colored with color channels. No triggers, no group IDs, works anywhere.
+  "Max objects" = how many blocks you allow (2000 default; raise it for more detail).
+- Turn Blocks off for the dots + gradient-trigger method (needs group IDs; optional wireframe lines).
 
-## If something looks off
-Open the mod's settings in Geode. The dot object ID and the gradient-trigger keys are editable there
-(Dot object ID, Gradient vertex-mode key, and the four corner keys) so you can fix them without recompiling.
+## Colors
+Blender materials / vertex colors are read from the .obj/.mtl. No colors? Shading still gives a lit 3D look.
+Colors use channels from "First color channel used" (default 600) upward; color triggers are placed left of the model.
 
-## Format
-Plain text: `v x y z` per vertex, `f a b c [d]` per face, 0-based indices.
+## Learn keys
+GD's internal numbers for gradient triggers can't be guessed safely. Place a gradient trigger by hand
+(Vertex Mode ON, corners 1001/1002/1003/1004, colors = channels 701/702), select it, tap **Learn keys**.
+The mod copies the real numbers from your game. Only needed for the gradient method.
 
-## Versions
-Built for **Geode 6.x** and **Geometry Dash 2.2091**.
+## Files
+Models are found in the mod's `models` folder, your Downloads folder, and an optional extra folder (mod settings).

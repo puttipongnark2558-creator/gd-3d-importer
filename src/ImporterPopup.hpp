@@ -15,6 +15,8 @@ protected:
     void onAdjust(CCObject* sender);
     void onToggle(CCObject* sender);
     void onImport(CCObject* sender);
+    void onLearn(CCObject* sender);
+    g3d::BlockPlan makeBlocks() const;
 
     void scanFiles();
     void loadCurrent();
@@ -23,6 +25,8 @@ protected:
     void drawPreview();
     g3d::View makeView(float size, float yawExtraDeg) const;
     g3d::Keys readKeys() const;
+    int paletteCount() const;
+    g3d::Plan makePlan() const;
     static std::filesystem::path modelsDir();
     static std::vector<std::filesystem::path> searchDirs();
     void rebuildWork();
@@ -31,20 +35,26 @@ protected:
     LevelEditorLayer* m_editor = nullptr;
 
     g3d::Model m_model; // as loaded
+    g3d::Model m_blockSrc; // capped copy used by Blocks mode
+    g3d::BlockPlan m_blocks;
     g3d::Model m_work;  // after auto-simplify (what gets previewed + imported)
     bool m_hasModel = false;
     std::vector<std::filesystem::path> m_files;
     int m_fileIdx = 0;
 
-    int m_sizeBlocks = 12;
+    int m_sizeBlocks = 20;
     int m_yawDeg = 25;
     int m_pitchDeg = -15;
     int m_groupStart = 1000;
-    int m_maxDots = 400;
+    int m_maxDots = 2000;
     bool m_persp = true;
     bool m_grad = true;
     bool m_cull = true;
     bool m_spin = true;
+    bool m_colors = true;
+    bool m_shade = true;
+    bool m_wire = true;
+    bool m_blockMode = true;
     float m_spinDeg = 0.f;
 
     CCPoint m_origin{0, 0};
