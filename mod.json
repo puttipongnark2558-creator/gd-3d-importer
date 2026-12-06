@@ -8,10 +8,13 @@
 	},
 	"id": "misterlope.gd3dimporter",
 	"name": "3D Importer",
-	"version": "v1.2.0",
+	"version": "v1.3.0",
 	"developer": "misterlope",
 	"description": "Import Blender models into the GD editor as dots + gradient triggers.",
-	"tags": ["editor", "utility"],
+	"tags": [
+		"editor",
+		"utility"
+	],
 	"settings": {
 		"group-start": {
 			"type": "int",

@@ -3,12 +3,13 @@
 Blender model -> Geometry Dash editor. Windows + Android.
 
 ## Which build do I install?
-GitHub builds TWO versions on every push (Actions tab -> latest run -> Artifacts):
+GitHub builds THREE versions on every push (Actions tab -> latest run -> Artifacts):
 
 | Your game                    | Download this artifact | 
 |------------------------------|------------------------|
 | Geometry Dash **2.2081** (Geode 5.x) | **Mod for GD 2081** |
-| Geometry Dash **2.2091** (Geode 6.x) | **Mod for GD 2091** |
+| Geometry Dash **2.2091** (Geode 6.0 or newer) | **Mod for GD 2091** (works on all Geode 6.x) |
+| Geometry Dash **2.2091** with Geode **6.1+** | **Mod NEWEST** (same mod, built against the newest Geode) |
 
 Each artifact is a .zip: **unzip it**, the real mod is the `.geode` inside. Same file for Windows and Android.
 Installing the wrong one shows "not a valid Geode mod".

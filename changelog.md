@@ -1,3 +1,6 @@
+# v1.3.0
+- Added a third build against the newest Geode (6.1). Fixed the Android/Windows compile error.
+
 # v1.2.0
 - Blocks (vanilla) mode: rebuilds the model from ordinary GD blocks, merged into few stretched rectangles. Default.
 - Two builds: GD 2.2081 (Geode 5) and GD 2.2091 (Geode 6).
