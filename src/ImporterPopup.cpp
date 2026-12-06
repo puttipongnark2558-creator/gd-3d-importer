@@ -449,7 +449,7 @@ void ImporterPopup::drawPreview() {
             auto const& f = m_work.faces[items[i].face];
             auto col = g3d::faceColor(m_work, f, view, m_colors, m_shade);
             CCPoint pts[4];
-            for (int k = 0; k < f.n; k++) pts[k] = {p[f.idx[k]].x, p[f.idx[k]].y};
+            for (int k = 0; k < f.n; k++) pts[k] = CCPoint(p[f.idx[k]].x, p[f.idx[k]].y);
             ccColor4F fill{col.r, col.g, col.b, 1.f};
             ccColor4F edge{col.r * 0.6f, col.g * 0.6f, col.b * 0.6f, 0.8f};
             m_draw->drawPolygon(pts, static_cast<unsigned int>(f.n), fill, 0.4f, edge);
