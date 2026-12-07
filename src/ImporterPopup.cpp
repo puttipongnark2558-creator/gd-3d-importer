@@ -162,7 +162,7 @@ void ImporterPopup::saveState() {
     mod->setSavedValue<bool>("colors", m_colors);
     mod->setSavedValue<bool>("shade", m_shade);
     mod->setSavedValue<bool>("wire", m_wire);
-    mod->setSavedValue<bool>("blocks", m_blockMode);
+    mod->setSavedValue<bool>("blocks_v2", m_blockMode);
 }
 
 bool ImporterPopup::init(LevelEditorLayer* editor) {
@@ -184,7 +184,7 @@ bool ImporterPopup::init(LevelEditorLayer* editor) {
     m_colors = mod->getSavedValue<bool>("colors", true);
     m_shade = mod->getSavedValue<bool>("shade", true);
     m_wire = mod->getSavedValue<bool>("wire", true);
-    m_blockMode = mod->getSavedValue<bool>("blocks", true);
+    m_blockMode = mod->getSavedValue<bool>("blocks_v2", false);
 
     // Where the popup's center sits in the button menu's own coordinates.
     auto probe = CCNode::create();
@@ -218,7 +218,8 @@ bool ImporterPopup::init(LevelEditorLayer* editor) {
     m_statsLbl->setColor(kNeon);
     m_mainLayer->addChildAtPosition(m_statsLbl, Anchor::Center, {-125.f, -97.f});
 
-    at(makeBtn("Learn keys from selection", 176, 24, {150, 70, 190}, 0.4f, this, menu_selector(ImporterPopup::onLearn), 31), -125.f, -122.f);
+    at(makeBtn("Learn keys", 84, 24, {150, 70, 190}, 0.42f, this, menu_selector(ImporterPopup::onLearn), 31), -168.f, -122.f);
+    at(makeBtn("Test trigger", 84, 24, {40, 140, 170}, 0.42f, this, menu_selector(ImporterPopup::onTest), 32), -80.f, -122.f);
 
     auto hint = CCLabelBMFont::create("Blender .obj in Downloads, tap R", "chatFont.fnt");
     hint->setScale(0.5f);
@@ -268,7 +269,7 @@ bool ImporterPopup::init(LevelEditorLayer* editor) {
         at(t, x, ty);
         mkLabel(text, 0.34f, x + 14.f, ty);
     };
-    toggle("Blocks (vanilla)", -6.f, -50.f, 27, m_blockMode);
+    toggle("Blocks only", -6.f, -50.f, 27, m_blockMode);
     toggle("Perspective", 102.f, -50.f, 20, m_persp);
     toggle("Colors", -6.f, -71.f, 24, m_colors);
     toggle("Shading", 102.f, -71.f, 25, m_shade);
@@ -640,4 +641,39 @@ void ImporterPopup::onLearn(CCObject*) {
     if (learned.empty()) learned = "Nothing to learn from this selection.\n";
 
     alertBox("Learn keys", "Saved:\n" + learned + "\nWhat I read:\n" + report);
+}
+
+// Drops a tiny known-good demo into the editor using the CURRENT keys: 4 dots (groups 1001-1004),
+// two color triggers (red / blue) and one vertex-mode gradient trigger. If the keys are right you
+// get a red-to-blue square when you play from the left of it.
+void ImporterPopup::onTest(CCObject*) {
+    if (!m_editor) return;
+    auto k = readKeys();
+    auto win = CCDirector::get()->getWinSize();
+    auto c = m_editor->m_objectLayer->convertToNodeSpace(ccp(win.width / 2.f, win.height / 2.f));
+    int c1 = 701, c2 = 702;
+
+    std::string s;
+    char buf[300];
+    std::snprintf(buf, sizeof buf, "1,%d,2,%.2f,3,%.2f,7,255,8,40,9,40,10,0,23,%d,35,1;", k.colorTrigId, c.x - 200.f, c.y + 40.f, c1);
+    s += buf;
+    std::snprintf(buf, sizeof buf, "1,%d,2,%.2f,3,%.2f,7,40,8,80,9,255,10,0,23,%d,35,1;", k.colorTrigId, c.x - 200.f, c.y + 70.f, c2);
+    s += buf;
+    float ox[4] = {-60.f, 60.f, -60.f, 60.f}; // BL, BR, TL, TR
+    float oy[4] = {-60.f, -60.f, 60.f, 60.f};
+    for (int i = 0; i < 4; i++) {
+        std::snprintf(buf, sizeof buf, "1,%d,2,%.2f,3,%.2f,57,%d;", k.dotId, c.x + ox[i], c.y + oy[i], 1001 + i);
+        s += buf;
+    }
+    std::snprintf(buf, sizeof buf, "1,%d,2,%.2f,3,%.2f,%d,1001,%d,1002,%d,1003,%d,1004,%d,1,%d,%d,%d,%d;",
+                  k.gradId, c.x - 150.f, c.y, k.corner[0], k.corner[1], k.corner[2], k.corner[3], k.vertexMode,
+                  k.gradColor1, c1, k.gradColor2, c2);
+    s += buf;
+    m_editor->createObjectsFromString(s, true, true);
+
+    alertBox("Test trigger",
+             "Placed 4 dots, 2 color triggers and 1 gradient trigger in the middle of your view.\n\n"
+             "Tap the gradient trigger and check: Vertex Mode is ON and the four corners show groups 1001-1004.\n"
+             "Then play from the left: you should see a red-to-blue square.\n\n"
+             "Wrong or missing? Fix that trigger by hand, select it and tap Learn keys.");
 }

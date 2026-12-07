@@ -16,6 +16,7 @@ protected:
     void onToggle(CCObject* sender);
     void onImport(CCObject* sender);
     void onLearn(CCObject* sender);
+    void onTest(CCObject* sender);
     g3d::BlockPlan makeBlocks() const;
 
     void scanFiles();
@@ -54,7 +55,7 @@ protected:
     bool m_colors = true;
     bool m_shade = true;
     bool m_wire = true;
-    bool m_blockMode = true;
+    bool m_blockMode = false; // gradient mode is the main mode
     float m_spinDeg = 0.f;
 
     CCPoint m_origin{0, 0};

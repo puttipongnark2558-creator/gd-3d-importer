@@ -7,6 +7,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -448,16 +449,28 @@ inline Plan buildPlan(Model const& m, View const& v, bool gradients, bool cull, 
     std::vector<int> gradFace;  // faces that got a gradient trigger
     if (gradients || wire) {
         float thr = 1e-4f * v.size * v.size;
-        int cap = maxGrads > 0 ? maxGrads : INT_MAX; // 0 = unlimited gradients
+        size_t cap = maxGrads > 0 ? static_cast<size_t>(maxGrads) : SIZE_MAX; // 0 = unlimited gradients
+        // Visible faces, sorted far -> near so nearer gradients are created last (painter's order).
+        std::vector<std::pair<float, int>> passing;
         for (size_t fi = 0; fi < m.faces.size(); fi++) {
             auto const& f = m.faces[fi];
             float a = signedArea(f, pl.pts);
             if (cull ? (a <= thr) : (std::fabs(a) <= thr)) continue;
-            kept.push_back(static_cast<int>(fi));
+            float z = 0.f;
+            for (int k = 0; k < f.n; k++) z += pl.pts[f.idx[k]].z;
+            passing.push_back({z / f.n, static_cast<int>(fi)});
+        }
+        std::stable_sort(passing.begin(), passing.end(),
+                         [](auto const& a, auto const& b) { return a.first < b.first; });
+        size_t skip = cap < passing.size() ? passing.size() - cap : 0; // if capped, keep the NEAREST faces
+        for (size_t i = 0; i < passing.size(); i++) {
+            int fi = passing[i].second;
+            auto const& f = m.faces[fi];
+            kept.push_back(fi);
             for (int k = 0; k < f.n; k++) used[f.idx[k]] = 1;
-            if (gradients && static_cast<int>(pl.grads.size()) < cap) {
+            if (gradients && i >= skip) {
                 pl.grads.push_back(cornerOrder(f, pl.pts));
-                gradFace.push_back(static_cast<int>(fi));
+                gradFace.push_back(fi);
             }
         }
     }

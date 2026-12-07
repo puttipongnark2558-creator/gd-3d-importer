@@ -8,9 +8,9 @@
 	},
 	"id": "misterlope.gd3dimporter",
 	"name": "3D Importer",
-	"version": "v1.3.0",
+	"version": "v1.4.1",
 	"developer": "misterlope",
-	"description": "Import Blender models into the GD editor as dots + gradient triggers.",
+	"description": "Turns Blender 3D models into shapes in the GD editor using dots, group IDs and gradient triggers. Made by misterlope. Idea: coopertoodum.",
 	"tags": [
 		"editor",
 		"utility"

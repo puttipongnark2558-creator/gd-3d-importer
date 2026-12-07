@@ -1,4 +1,7 @@
-# GD 3D Importer (Geode mod)
+# 3D Importer (Geode mod)
+
+Made by **misterlope**. Idea: **coopertoodum**.
+
 
 Blender model -> Geometry Dash editor. Windows + Android.
 
@@ -18,11 +21,19 @@ Installing the wrong one shows "not a valid Geode mod".
 1. Blender: File > Export > Wavefront (.obj), tick "Materials". Save to Downloads.
 2. GD editor pause menu > **3D Import** > tap **R** > pick the file > **Import to Editor**.
 
-## Modes
-- **Blocks (vanilla)** - default. The model is rendered into a grid and rebuilt from plain GD blocks
-  (stretched + merged), colored with color channels. No triggers, no group IDs, works anywhere.
-  "Max objects" = how many blocks you allow (2000 default; raise it for more detail).
-- Turn Blocks off for the dots + gradient-trigger method (needs group IDs; optional wireframe lines).
+## How it builds the model (gradient mode is the main mode)
+- Every vertex becomes a **dot** with its own group ID.
+- Every visible face becomes a **gradient trigger** (vertex mode) pointing at its corner dots. No limit on how many.
+- Gradients are created far-to-near so nearer faces end up on top.
+- **Wireframe** (on by default) adds thin lines so the shape is visible in the editor before you play.
+- Faces fill in when you play the level from the left of the triggers.
+- "Max objects" limits dots (and so group IDs, up to 9999); bigger models are auto-simplified to fit.
+- Optional: turn on **Blocks only** to rebuild the model from plain blocks instead (no triggers needed).
+
+## First time: check the gradient numbers (30 seconds)
+GD's internal numbers for gradient triggers couldn't be confirmed, so tap **Test trigger** once.
+It drops a tiny demo (4 dots + a gradient trigger). Play from the left of it: a red-to-blue square means
+everything is right. If not, fix that trigger by hand, select it and tap **Learn keys**.
 
 ## Colors
 Blender materials / vertex colors are read from the .obj/.mtl. No colors? Shading still gives a lit 3D look.

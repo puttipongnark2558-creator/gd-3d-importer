@@ -1,3 +1,10 @@
+# v1.4.1
+- New icon. Credits: made by misterlope, idea by coopertoodum.
+
+# v1.4.0
+- Gradient triggers are the main mode again (Blocks is optional). Gradients sorted far-to-near.
+- New **Test trigger** button to verify the gradient keys in one tap.
+
 # v1.3.0
 - Added a third build against the newest Geode (6.1). Fixed the Android/Windows compile error.
 
