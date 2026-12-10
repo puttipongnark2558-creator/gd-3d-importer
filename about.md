@@ -13,6 +13,8 @@ Turn a 3D model from **Blender** into a real shape inside the Geometry Dash edit
    - optional **wireframe** lines so you can see the shape in the editor
    - **color triggers** and color channels made from your Blender materials, with simple lighting
 
+Requires **Geometry Dash 2.2091** and **Geode 6**.
+
 ## Features
 - Live preview with the real colors, plus size, yaw, pitch and perspective controls
 - Auto-simplifies big models so they fit GD's 9999 group IDs

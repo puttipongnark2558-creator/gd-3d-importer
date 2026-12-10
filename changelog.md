@@ -1,3 +1,6 @@
+# v1.4.2
+- Now targets GD 2.2091 only (Geode 6). One build, one download.
+
 # v1.4.1
 - New icon. Credits: made by misterlope, idea by coopertoodum.
 
