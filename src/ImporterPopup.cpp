@@ -81,8 +81,31 @@ ImporterPopup* ImporterPopup::create(LevelEditorLayer* editor) {
 }
 
 std::filesystem::path ImporterPopup::modelsDir() {
-    // Geode 6 returns its own path type (UTF-8). Convert so we can use std::filesystem here.
-    return fromUtf8(Mod::get()->getSaveDir().string()) / "models";
+    // First folder we can really create + write into. Cached after the first call.
+    static std::filesystem::path chosen;
+    if (!chosen.empty()) return chosen;
+
+    std::vector<std::filesystem::path> candidates;
+    candidates.push_back(fromUtf8(Mod::get()->getSaveDir().string()) / "models");
+#if defined(GEODE_IS_ANDROID)
+    candidates.push_back("/storage/emulated/0/Android/media/com.geode.launcher/save/misterlope.gd3dimporter/models");
+    candidates.push_back("/storage/emulated/0/Android/media/com.geode.launcher/gd3d-models");
+#endif
+    for (auto const& cand : candidates) {
+        std::error_code ec;
+        std::filesystem::create_directories(cand, ec);
+        auto probe = cand / ".probe";
+        std::ofstream t(probe);
+        if (t) {
+            t << "ok";
+            t.close();
+            std::filesystem::remove(probe, ec);
+            chosen = cand;
+            return chosen;
+        }
+    }
+    chosen = candidates.front(); // nothing writable; still report it in the Info box
+    return chosen;
 }
 
 std::vector<std::filesystem::path> ImporterPopup::searchDirs() {
@@ -92,6 +115,7 @@ std::vector<std::filesystem::path> ImporterPopup::searchDirs() {
     if (auto up = std::getenv("USERPROFILE")) dirs.push_back(fromUtf8(up) / "Downloads");
 #elif defined(GEODE_IS_ANDROID)
     dirs.push_back("/storage/emulated/0/Download");
+    dirs.push_back("/storage/emulated/0/Android/media/com.geode.launcher");
 #endif
     auto extra = Mod::get()->getSettingValue<std::string>("extra-folder");
     if (!extra.empty()) dirs.push_back(fromUtf8(extra));
@@ -221,10 +245,7 @@ bool ImporterPopup::init(LevelEditorLayer* editor) {
     at(makeBtn("Learn keys", 84, 24, {150, 70, 190}, 0.42f, this, menu_selector(ImporterPopup::onLearn), 31), -168.f, -122.f);
     at(makeBtn("Test trigger", 84, 24, {40, 140, 170}, 0.42f, this, menu_selector(ImporterPopup::onTest), 32), -80.f, -122.f);
 
-    auto hint = CCLabelBMFont::create("Blender .obj in Downloads, tap R", "chatFont.fnt");
-    hint->setScale(0.5f);
-    hint->setOpacity(150);
-    m_mainLayer->addChildAtPosition(hint, Anchor::Center, {-125.f, -146.f});
+    at(makeBtn("Where do files go?", 172, 18, {70, 70, 110}, 0.36f, this, menu_selector(ImporterPopup::onInfo), 33), -125.f, -146.f);
 
     // ---- Controls (right) ----
     auto mkLabel = [this](char const* t, float scale, float x, float y) {
@@ -293,19 +314,26 @@ void ImporterPopup::scanFiles() {
     if (!m_files.empty() && m_fileIdx < static_cast<int>(m_files.size())) previous = m_files[m_fileIdx];
 
     std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> found;
-    std::error_code ec;
-    std::filesystem::create_directories(modelsDir(), ec);
+    m_scanLog.clear();
 
     for (auto const& dir : searchDirs()) {
         std::error_code e1;
-        if (!std::filesystem::is_directory(dir, e1)) continue;
+        std::string d = dir.string();
+        if (!std::filesystem::is_directory(dir, e1)) {
+            m_scanLog += "- " + d + "\n    not found / not readable" + (e1 ? " (" + e1.message() + ")" : "") + "\n";
+            continue;
+        }
+        int count = 0;
         for (auto it = std::filesystem::directory_iterator(dir, e1);
              !e1 && it != std::filesystem::directory_iterator(); it.increment(e1)) {
             std::error_code e2;
             if (!it->is_regular_file(e2) || !isModelFile(it->path())) continue;
             auto t = std::filesystem::last_write_time(it->path(), e2);
             found.emplace_back(t, it->path());
+            count++;
         }
+        m_scanLog += "- " + d + "\n    " + std::to_string(count) + " model file(s)" +
+                     (e1 ? " (stopped: " + e1.message() + ")" : "") + "\n";
     }
     // Newest first, so the file you just exported from Blender is the first one.
     std::sort(found.begin(), found.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
@@ -313,6 +341,7 @@ void ImporterPopup::scanFiles() {
     m_files.clear();
     for (auto& f : found) m_files.push_back(f.second);
 
+    // Best-effort sample file (the built-in cube is used if there are no files at all).
     if (m_files.empty()) {
         auto sample = modelsDir() / "sample_cube.gd3d";
         std::ofstream out(sample);
@@ -332,14 +361,26 @@ void ImporterPopup::scanFiles() {
 
 void ImporterPopup::loadCurrent() {
     m_hasModel = false;
-    if (m_files.empty()) return;
+    m_builtin = false;
     std::string err;
     g3d::Model model;
-    if (g3d::loadModel(m_files[m_fileIdx], model, err)) {
+
+    if (!m_files.empty()) {
+        if (g3d::loadModel(m_files[m_fileIdx], model, err)) {
+            m_model = std::move(model);
+            m_hasModel = true;
+            return;
+        }
+        alertBox("3D Importer", "Couldn't load " + m_files[m_fileIdx].filename().string() + ":\n" + err +
+                                "\n\nShowing the built-in cube instead. Tap 'Where do files go?' for help.");
+    }
+
+    // Nothing usable on disk: use the cube that is built into the mod (needs no files at all).
+    std::istringstream in(g3d::sampleCube());
+    if (g3d::loadModelStream(in, ".gd3d", {}, "built-in cube", model, err)) {
         m_model = std::move(model);
         m_hasModel = true;
-    } else {
-        alertBox("3D Importer", "Couldn't load " + m_files[m_fileIdx].filename().string() + ":\n" + err);
+        m_builtin = true;
     }
 }
 
@@ -362,7 +403,7 @@ void ImporterPopup::rebuildWork() {
 void ImporterPopup::refresh() {
     this->rebuildWork();
 
-    std::string name = m_files.empty() ? "none" : m_files[m_fileIdx].filename().string();
+    std::string name = m_builtin ? "built-in cube" : (m_files.empty() ? "none" : m_files[m_fileIdx].filename().string());
     m_fileLbl->setString(name.c_str());
     m_fileLbl->limitLabelWidth(70.f, 0.45f, 0.1f);
     m_sizeLbl->setString(std::to_string(m_sizeBlocks).c_str());
@@ -676,4 +717,21 @@ void ImporterPopup::onTest(CCObject*) {
              "Tap the gradient trigger and check: Vertex Mode is ON and the four corners show groups 1001-1004.\n"
              "Then play from the left: you should see a red-to-blue square.\n\n"
              "Wrong or missing? Fix that trigger by hand, select it and tap Learn keys.");
+}
+
+void ImporterPopup::onInfo(CCObject*) {
+    std::string msg;
+    msg += "PUT YOUR .obj FILES HERE:\n" + modelsDir().string() + "\n\n";
+#if defined(GEODE_IS_ANDROID)
+    msg += "(Android: open your file manager, go to Android > media > com.geode.launcher > save, "
+           "and look for the folder above. Android blocks games from reading Downloads, so copy "
+           "the .obj (and its .mtl) here instead.)\n\n";
+#else
+    msg += "(Your Downloads folder is also checked.)\n\n";
+#endif
+    msg += "Folders I looked in:\n" + m_scanLog;
+    msg += "\nShowing: " + (m_builtin ? std::string("the built-in cube") :
+            (m_files.empty() ? std::string("nothing") : m_files[m_fileIdx].string()));
+    msg += "\nThen tap R in the importer to rescan.";
+    alertBox("Where do files go?", msg);
 }

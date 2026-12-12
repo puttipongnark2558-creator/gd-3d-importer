@@ -14,8 +14,14 @@ Built for **Geometry Dash 2.2091** with **Geode 6** (Windows + Android).
    The same file works on Windows and Android.
 
 ## Use it
-1. Blender: File > Export > Wavefront (.obj), tick "Materials". Save to Downloads.
-2. GD editor pause menu > **3D Import** > tap **R** > pick the file > **Import to Editor**.
+1. Blender: File > Export > Wavefront (.obj), tick "Materials" (this also writes a .mtl file).
+2. Copy the .obj **and the .mtl** into the mod's models folder. Not sure where it is? In the importer, tap
+   **Where do files go?** - it shows the exact folder and everything the mod looked in.
+   - Windows: your Downloads folder is also checked.
+   - Android: copy into `Android/media/com.geode.launcher/save/misterlope.gd3dimporter/models`
+     (Android does not let games read the Downloads folder).
+3. GD editor pause menu > **3D Import** > tap **R** > pick the file > **Import to Editor**.
+   If no file is found, a built-in cube is shown so you can still test the importer.
 
 ## How it builds the model (gradient mode is the main mode)
 - Every vertex becomes a **dot** with its own group ID.

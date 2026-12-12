@@ -17,6 +17,7 @@ protected:
     void onImport(CCObject* sender);
     void onLearn(CCObject* sender);
     void onTest(CCObject* sender);
+    void onInfo(CCObject* sender);
     g3d::BlockPlan makeBlocks() const;
 
     void scanFiles();
@@ -40,6 +41,8 @@ protected:
     g3d::BlockPlan m_blocks;
     g3d::Model m_work;  // after auto-simplify (what gets previewed + imported)
     bool m_hasModel = false;
+    bool m_builtin = false;       // showing the cube that is built into the mod
+    std::string m_scanLog;        // what the last scan saw (shown by the Info button)
     std::vector<std::filesystem::path> m_files;
     int m_fileIdx = 0;
 

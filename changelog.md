@@ -1,3 +1,8 @@
+# v1.4.3
+- Built-in cube: the importer always has a model to show, even when no files can be read.
+- New "Where do files go?" button shows the exact models folder and what was scanned.
+- Models folder falls back to other writable locations on Android.
+
 # v1.4.2
 - Now targets GD 2.2091 only (Geode 6). One build, one download.
 

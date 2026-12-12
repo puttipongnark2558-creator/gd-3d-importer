@@ -194,16 +194,13 @@ inline Rgb toSrgb(Rgb c) {
     return {f(c.r), f(c.g), f(c.b)};
 }
 
-inline bool loadModel(std::filesystem::path const& path, Model& out, std::string& err) {
-    std::ifstream in(path);
-    if (!in) { err = "Could not open the file."; return false; }
+inline bool loadModelStream(std::istream& in, std::string ext, std::filesystem::path const& dir,
+                            std::string const& name, Model& out, std::string& err) {
     out = Model{};
-    out.name = path.stem().string();
-
-    std::string ext = path.extension().string();
+    out.name = name;
     std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (ext == ".obj") {
-        parseObj(in, out, path.parent_path());
+        parseObj(in, out, dir);
         // Blender writes colours in linear space; GD wants sRGB.
         for (auto& c : out.mats) c = toSrgb(c);
         for (auto& c : out.vcol) c = toSrgb(c);
@@ -232,6 +229,12 @@ inline bool loadModel(std::filesystem::path const& path, Model& out, std::string
     if (r < 1e-6f) r = 1.f;
     for (auto& v : out.verts) { v.x /= r; v.y /= r; v.z /= r; }
     return true;
+}
+
+inline bool loadModel(std::filesystem::path const& path, Model& out, std::string& err) {
+    std::ifstream in(path);
+    if (!in) { err = "Could not open the file (the game may not be allowed to read that folder)."; return false; }
+    return loadModelStream(in, path.extension().string(), path.parent_path(), path.stem().string(), out, err);
 }
 
 // ---------------------------------------------------------------- simplify
